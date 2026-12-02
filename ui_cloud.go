@@ -190,6 +190,10 @@ func (u *mainUI) chooseCloud(title string, letter *string, ro *bool) *core.Cloud
 
 // cloudMountDialog – Felcsatolás a felhőből.
 func (u *mainUI) cloudMountDialog() {
+	if u.bg != nil {
+		infoBox(u.mw, "Előbb megvárom, amíg az előző láda felkerül a felhőbe ("+u.bg.label+").")
+		return
+	}
 	if u.mnt != nil {
 		infoBox(u.mw, "Már fel van csatolva egy konténer ("+u.mnt.letter+":). Előbb csatold le.")
 		return
@@ -260,17 +264,76 @@ func (u *mainUI) cloudMountDialog() {
 	u.mountPath(path, letter, ro, &cloudMount{cl: cl, a: a, meta: meta})
 }
 
-// cloudFinish – lecsatolás után: a módosított láda visszatöltése a felhőbe.
+// cloudFinish – lecsatolás után: ha változott, visszatöltés a HÁTTÉRBEN; utána a gépen
+// nem marad semmi (a gyorsítótár törlődik). Csak feltöltetlen változás marad meg a gépen.
 func (u *mainUI) cloudFinish(cm *cloudMount, path string, ro bool) {
 	if ro {
+		core.DropCache(path)
 		return
 	}
 	changed := cm.meta.Pending || core.PeekGeneration(path) != cm.meta.Gen
 	if !changed {
 		u.releaseCloudLock(cm, path)
+		core.DropCache(path)
 		return
 	}
-	u.cloudUpload(cm, path)
+	cm.markPending(path)
+	u.startBgUpload(cm, path)
+}
+
+// bgUpload – a háttérben futó visszatöltés állapota.
+type bgUpload struct {
+	label string
+	pct   int
+}
+
+func (u *mainUI) startBgUpload(cm *cloudMount, path string) {
+	b := &bgUpload{label: cm.a.Label}
+	u.bg = b
+	u.refreshMountState()
+	go func() {
+		// ha közben más vette át a foglalást, a felhőben lévőt nem írjuk felül
+		conflict := false
+		if remote, err := cm.cl.GetSmall(cm.lockName()); err == nil && remote != nil {
+			cm.mu.Lock()
+			conflict = !bytes.Equal(remote, cm.lastLock)
+			cm.mu.Unlock()
+		}
+		var nit *core.RemoteItem
+		var err error
+		if !conflict {
+			last := -1
+			nit, err = cm.cl.Upload(path, cm.a.GalName, cm.meta.ETag, func(done, total int64) bool {
+				if pct := int(done * 100 / max(total, 1)); pct != last {
+					last = pct
+					u.mw.Synchronize(func() { b.pct = pct; u.refreshMountState() })
+				}
+				return true
+			})
+		}
+		u.mw.Synchronize(func() {
+			u.bg = nil
+			switch {
+			case conflict || errors.Is(err, core.ErrCloudConflict):
+				if u.uploadConflictCopy(cm.cl, cm.a, path) {
+					u.releaseCloudLock(cm, path)
+					core.DropCache(path)
+				}
+			case err == nil:
+				cm.meta.ETag, cm.meta.Pending = nit.ETag, false
+				u.releaseCloudLock(cm, path)
+				core.DropCache(path)
+			default:
+				errBox(u.mw, "A visszatöltés most nem sikerült. A változásaid megvannak a gépeden (titkosítva), és a "+
+					"foglalásod a felhőben marad, hogy más ne kezdjen bele egy régebbi változatba.\n\n"+
+					"Amint van internet: Konténer fül → „Függő feltöltés küldése”, vagy a program következő indításkor felajánlja.", err)
+			}
+			u.refreshMountState()
+			if u.closeAfter {
+				u.mw.Close()
+			}
+		})
+	}()
 }
 
 // cloudUpload – feltöltés If-Match-csel; ütközéskor külön fájlba; hálózati hibánál függőben marad.
@@ -299,8 +362,8 @@ func (u *mainUI) cloudUpload(cm *cloudMount, path string) bool {
 	switch {
 	case err == nil:
 		cm.meta.ETag, cm.meta.Gen, cm.meta.Pending = nit.ETag, core.PeekGeneration(path), false
-		core.SaveCacheMeta(path, cm.meta)
 		u.releaseCloudLock(cm, path)
+		core.DropCache(path) // a gépen nem marad nyom
 		return true
 	case errors.Is(err, core.ErrCloudConflict):
 		if u.uploadConflictCopy(cm.cl, cm.a, path) {
@@ -336,6 +399,9 @@ func (u *mainUI) uploadConflictCopy(cl *core.Cloud, a *core.CloudAccess, path st
 
 // cloudPending – függő feltöltések (pl. net nélküli lecsatolás után).
 func (u *mainUI) cloudPending(ask bool) {
+	if u.bg != nil {
+		return
+	}
 	if u.mnt != nil {
 		if !ask {
 			infoBox(u.mw, "Előbb csatold le a felcsatolt ládát.")
@@ -361,7 +427,8 @@ func (u *mainUI) cloudPending(ask bool) {
 		if b, err := os.ReadFile(core.LockPath(path)); err == nil {
 			cm.lastLock = b
 		}
-		u.cloudUpload(cm, path)
+		u.startBgUpload(cm, path) // egyszerre egy; a többit a következő alkalommal
+		return
 	}
 	if !found && !ask {
 		infoBox(u.mw, "Nincs függő feltöltés.")

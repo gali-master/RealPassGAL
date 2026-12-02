@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -52,6 +53,10 @@ func (a *app) saveSettings(s settings) {
 
 func (u *mainUI) refreshMountState() {
 	if u.mnt == nil {
+		if u.bg != nil {
+			u.mountLbl.SetText(fmt.Sprintf("Feltöltés a felhőbe a háttérben: %s – %d%%  (közben dolgozhatsz, csak ezt a ládát ne nyisd meg)", u.bg.label, u.bg.pct))
+			return
+		}
 		u.mountLbl.SetText("Nincs felcsatolt konténer.")
 		return
 	}

@@ -152,16 +152,22 @@ kulcscsere közben becsempészné a saját kulcsát, az ujjlenyomat nem egyezne.
  van lezárva és aláírva, ezért e-mailben is küldhető. A ládához nem ad
  kulcsot – a kulcskönyv továbbra is személyesen megy.
  Partner: „Felhős hozzáférés átvétele…”, majd „Felcsatolás a felhőből…”.
- Működés: a láda a gépen titkosított gyorsítótárba kerül (első alkalommal
- letöltődik, utána csak ha a felhőben változott). Lecsatoláskor a program
- visszatölti; ha közben más is módosította, a felhőben lévőt NEM írja
- felül, hanem a te változatodat külön („… ütközés …”) fájlba menti.
- Nincs internet lecsatoláskor: a változás megmarad a gépen, a foglalás a
- felhőben marad; „Függő feltöltés küldése” vagy a következő indítás pótolja.
- FONTOS: egy felhős ládát MINDENKI a „Felcsatolás a felhőből” gombbal
- használjon – a tulajdonos is. Az AirLiveDrive és hasonló meghajtó-programok
- a mappalistát percekig gyorsítótárban tartják, ezért náluk a másik fél
- foglalása (.lock) késve látszik, és kettőtök mentése felülírhatná egymást.
+ Működés: felcsatoláskor a láda letöltődik a gépre (titkosítva). Lecsatoláskor
+ a meghajtó azonnal eltűnik, a visszatöltés a HÁTTÉRBEN fut (a Konténer fülön
+ látszik a százalék). Ha kész, a gépen nem marad semmi a ládából. Ha nem
+ változott semmi, nincs feltöltés, és a helyi másolat azonnal törlődik.
+ Ha közben más is módosította, a felhőben lévőt NEM írja felül, hanem a te
+ változatodat külön („… ütközés …”) fájlba menti.
+ Kilépés feltöltés közben: a program megkérdezi; „Igen” = megvárja, utána
+ magától bezárul.
+ Nincs internet lecsatoláskor: a változás titkosítva a gépen marad, a foglalás
+ a felhőben marad; „Függő feltöltés küldése” vagy a következő indítás pótolja.
+ A TULAJDONOS (akinek a OneDrive a sajátja) a Microsoft OneDrive programmal
+ szinkronizálja a mappát, és a szokásos „Felcsatolás…” gombot használja: a
+ OneDrive program csak a láda megváltozott részeit tölti fel, ezért gyors.
+ AirLiveDrive és hasonló meghajtó-programok NEM jók erre: a mappalistát
+ percekig gyorsítótárban tartják, a foglalás (.lock) késve látszik, és
+ a teljes ládát töltik fel minden mentéskor.
  Visszavonás: a tulajdonos az Entra admin felületén törli az alkalmazás
  titkos kulcsát vagy a mappára adott jogot.
 

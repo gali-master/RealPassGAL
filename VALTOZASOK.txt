@@ -1,3 +1,13 @@
+RealPassGAL 1.3.2
+
+• Felhős láda: lecsatoláskor a meghajtó azonnal eltűnik, a visszatöltés a háttérben fut
+  (a Konténer fülön látszik a százalék); közben a program használható.
+• A felhős láda után a gépen nem marad nyom: sikeres feltöltés után, illetve változás nélküli
+  lecsatoláskor a helyi másolat törlődik. Csak feltöltetlen (net nélküli) változás marad meg.
+• Kilépés feltöltés közben: a program megkérdezi, és kérésre a feltöltés végén magától bezárul.
+• Súgó: a tulajdonos a Microsoft OneDrive programmal szinkronizáljon (gyors, csak a változást
+  tölti fel), ne AirLiveDrive-val.
+
 RealPassGAL 1.3.1
 
 • Felhős láda (Microsoft 365 üzleti OneDrive / SharePoint): a partner a programból, Microsoft-fiók

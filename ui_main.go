@@ -11,23 +11,26 @@ import (
 
 	"github.com/lxn/walk"
 	. "github.com/lxn/walk/declarative"
+	"github.com/lxn/win"
 
 	"realpassgal/core"
 )
 
 type mainUI struct {
 	*app
-	mw        *walk.MainWindow
-	partnerLB *walk.ListBox
-	kbLB      *walk.ListBox
-	infoTE    *walk.TextEdit
-	mountLbl  *walk.Label
-	tw        *walk.TabWidget
-	mnt       *mount
-	keybooks  []*core.Keybook
-	kbInfo    core.KeybookInfos
-	seen      core.Seen
-	seenMu    sync.Mutex
+	mw         *walk.MainWindow
+	partnerLB  *walk.ListBox
+	kbLB       *walk.ListBox
+	infoTE     *walk.TextEdit
+	mountLbl   *walk.Label
+	tw         *walk.TabWidget
+	mnt        *mount
+	keybooks   []*core.Keybook
+	kbInfo     core.KeybookInfos
+	seen       core.Seen
+	seenMu     sync.Mutex
+	bg         *bgUpload // háttérben futó felhős visszatöltés
+	closeAfter bool      // a feltöltés végén zárjon be
 }
 
 func (a *app) mainWindow() {
@@ -185,6 +188,18 @@ func (a *app) mainWindow() {
 		if u.mnt != nil && !u.unmount() {
 			if walk.MsgBox(u.mw, appTitle, "A mentés nem sikerült. Mégis kilépsz?", walk.MsgBoxYesNo|walk.MsgBoxIconWarning) != walk.DlgCmdYes {
 				*canceled = true
+				return
+			}
+		}
+		if u.bg != nil && !u.closeAfter {
+			r := walk.MsgBox(u.mw, appTitle, fmt.Sprintf("A láda még töltődik fel a felhőbe (%d%%).\n\n"+
+				"Igen = megvárom, a program utána magától bezárul\n"+
+				"Nem = kilépés most (a változásaid a gépen maradnak, és a következő indításkor feltöltöm)", u.bg.pct),
+				walk.MsgBoxYesNo|walk.MsgBoxIconQuestion)
+			if r == walk.DlgCmdYes {
+				u.closeAfter = true
+				*canceled = true
+				win.ShowWindow(u.mw.Handle(), win.SW_MINIMIZE)
 			}
 		}
 	})
