@@ -91,6 +91,22 @@ func (m KeybookInfos) MarkGiven(k *Keybook, p *PublicKey) {
 	i.GivenTo = append(i.GivenTo, fp)
 }
 
+// SetHolders – a feljegyzés felülírása: pontosan ezeknél van meg a könyv.
+// A „kitől kaptuk” megmarad, ha az illető a listában van; különben törlődik.
+func (m KeybookInfos) SetHolders(k *Keybook, holders []*PublicKey) {
+	i := m.Get(k)
+	from := i.From
+	i.GivenTo, i.From = nil, ""
+	for _, p := range holders {
+		fp := hex.EncodeToString(p.FingerprintBytes())
+		if fp == from {
+			i.From = fp
+		} else {
+			i.GivenTo = append(i.GivenTo, fp)
+		}
+	}
+}
+
 // Holds – tudjuk-e, hogy a partnernél megvan ez a könyv (átadtuk neki, vagy tőle kaptuk).
 func (m KeybookInfos) Holds(k *Keybook, p *PublicKey) bool {
 	i := m[hex.EncodeToString(k.ID[:])]

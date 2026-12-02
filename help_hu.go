@@ -43,7 +43,8 @@ kulcscsere közben becsempészné a saját kulcsát, az ujjlenyomat nem egyezne.
  d) Hasonlítsátok össze a KK-… ellenőrzőkódot. Ha egyezik, kész.
  e) A .galkbx fájlt utána töröljétek a pendrive-ról.
  A program megjegyzi, kinek adtad át a könyvet (és kitől kaptad); ezt a
- Kulcskönyv fül listája mutatja.
+ Kulcskönyv fül listája mutatja. Ha a feljegyzés téves (pl. rossz partnert
+ választottál), a „Kinél van meg?…” gombbal javíthatod.
  A kulcskönyvet SOHA ne küldjétek hálózaton: az ér valamit, hogy csak
  személyesen cseréltétek.
 

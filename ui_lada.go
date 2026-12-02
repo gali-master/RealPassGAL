@@ -374,3 +374,53 @@ func (u *mainUI) kbLabelOrID(k *core.Keybook, id [16]byte) string {
 	}
 	return "#" + hex.EncodeToString(id[:4]) + " (nincs meg nálad)"
 }
+
+// editHolders – „Kinél van meg?”: a kulcskönyv átadási feljegyzésének kézi javítása.
+// Csak a feljegyzés változik; a kulcskönyvhöz és a ládákhoz nem nyúl.
+func (u *mainUI) editHolders() {
+	k := u.selectedKeybook()
+	if k == nil {
+		infoBox(u.mw, "Előbb jelöld ki a kulcskönyvet a listában.")
+		return
+	}
+	if len(u.partners) == 0 {
+		infoBox(u.mw, "Még nincs partnered.")
+		return
+	}
+	var (
+		dlg      *walk.Dialog
+		okPB, cb *walk.PushButton
+	)
+	checks := make([]*walk.CheckBox, len(u.partners))
+	pw := []Widget{}
+	for i, p := range u.partners {
+		pw = append(pw, CheckBox{AssignTo: &checks[i], Text: p.Name + "   " + p.Fingerprint(), Checked: u.kbInfo.Holds(k, p)})
+	}
+	res, err := Dialog{
+		AssignTo: &dlg, Title: "Kinél van meg? – " + u.kbLabel(k), DefaultButton: &okPB, CancelButton: &cb,
+		MinSize: Size{Width: 520, Height: 260}, Layout: VBox{},
+		Children: []Widget{
+			Label{Text: "Pipáld be, kinek van meg ez a kulcskönyv (átadtad neki, vagy tőle kaptad).\n" +
+				"Ez csak a program feljegyzése: a kulcskönyvhöz és a ládákhoz nem nyúl,\n" +
+				"és attól, hogy itt kiveszed a pipát, egy már átadott könyv nem tűnik el a másiknál."},
+			GroupBox{Title: "Partnerek", Layout: VBox{}, Children: pw},
+			Composite{Layout: HBox{MarginsZero: true}, Children: []Widget{
+				HSpacer{},
+				PushButton{AssignTo: &okPB, Text: "Mentés", OnClicked: func() { dlg.Accept() }},
+				PushButton{AssignTo: &cb, Text: "Mégse", OnClicked: func() { dlg.Cancel() }},
+			}},
+		},
+	}.Run(u.mw)
+	if err != nil || res != walk.DlgCmdOK {
+		return
+	}
+	var holders []*core.PublicKey
+	for i, c := range checks {
+		if c.Checked() {
+			holders = append(holders, u.partners[i])
+		}
+	}
+	u.kbInfo.SetHolders(k, holders)
+	u.saveKbInfo()
+	u.refreshKeybooks()
+}

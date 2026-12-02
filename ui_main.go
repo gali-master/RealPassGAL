@@ -111,6 +111,7 @@ func (a *app) mainWindow() {
 									PushButton{Text: "Átadás partnernek (pendrive)…", OnClicked: u.exportKeybook},
 									PushButton{Text: "Átvétel (importálás)…", OnClicked: u.importKeybook},
 									PushButton{Text: "Átnevezés…", OnClicked: u.renameKeybook},
+									PushButton{Text: "Kinél van meg?…", OnClicked: u.editHolders},
 									HSpacer{},
 								},
 							},

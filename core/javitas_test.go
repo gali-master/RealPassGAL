@@ -349,3 +349,20 @@ func TestCimzettEltavolitas(t *testing.T) {
 	}
 	fa.Close()
 }
+
+func TestKulcskonyvSetHolders(t *testing.T) {
+	r, _ := NewRNG()
+	gal, peter, gabi := mk(t, "Gal"), mk(t, "Peter"), mk(t, "Gabi")
+	kb, _ := NewKeybook(r)
+	m := KeybookInfos{}
+	m.MarkGiven(kb, peter.Public())
+	m.SetHolders(kb, []*PublicKey{gabi.Public()})
+	if m.Holds(kb, peter.Public()) || !m.Holds(kb, gabi.Public()) {
+		t.Fatal("Péter bent maradt vagy Gabi hiányzik")
+	}
+	m.SetHolders(kb, nil)
+	if m.Holds(kb, gabi.Public()) || len(m.Get(kb).GivenTo) != 0 {
+		t.Fatal("nem ürült ki")
+	}
+	_ = gal
+}
