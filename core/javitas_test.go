@@ -366,3 +366,51 @@ func TestKulcskonyvSetHolders(t *testing.T) {
 	}
 	_ = gal
 }
+
+func TestKulcskonyvTorlesEsPeek(t *testing.T) {
+	p, gal, kb, _, c := jSetup(t, 1<<20)
+	c.Close()
+	id, ok := PeekKeybookID(p)
+	if !ok || id != kb.ID {
+		t.Fatal("PeekKeybookID")
+	}
+	if _, ok := PeekKeybookID(p + ".nincs"); ok {
+		t.Fatal("nem létező fájl")
+	}
+	dir := t.TempDir()
+	r, _ := NewRNG()
+	kb.Save(KeybookPath(dir, kb), gal.StorageKey, r)
+	if err := DeleteKeybook(dir, kb); err != nil {
+		t.Fatal(err)
+	}
+	if fs := KeybookFiles(dir); len(fs) != 0 {
+		t.Fatal("megmaradt")
+	}
+	m := KeybookInfos{}
+	m.Get(kb).Name = "x"
+	m.Delete(kb)
+	if len(m) != 0 {
+		t.Fatal("címke megmaradt")
+	}
+}
+
+func TestJelszoCsere(t *testing.T) {
+	r, _ := NewRNG()
+	gal := mk(t, "Gal")
+	p := filepath.Join(t.TempDir(), "identitas.galid")
+	gal.Save(p, "regi jelszo", r)
+	id, err := LoadIdentity(p, "regi jelszo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := id.Save(p, "uj hosszu jelszo", r); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadIdentity(p, "regi jelszo"); err == nil {
+		t.Fatal("a régi jelszó még működik")
+	}
+	id2, err := LoadIdentity(p, "uj hosszu jelszo")
+	if err != nil || !bytes.Equal(id2.StorageKey, gal.StorageKey) {
+		t.Fatal("az új jelszóval nem ugyanaz az identitás")
+	}
+}

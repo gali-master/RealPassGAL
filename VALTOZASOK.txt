@@ -1,5 +1,8 @@
-RealPassGAL 1.2.1
+RealPassGAL 1.2.2
 
-• Kulcskönyv fül → „Kinél van meg?…”: a kulcskönyv átadási feljegyzése kézzel javítható
-  (pl. egy tévesen feljegyzett átadás visszavonható, vagy egy régebbi átadás pótolható).
-  Csak a feljegyzés változik, a kulcskönyvhöz és a ládákhoz a program nem nyúl.
+• Jelszó módosítása (Kulcsok fül): csak a kulcsfájlod jelszava változik; a ládák, kulcskönyvek
+  és partnerek változatlanok, a partnereidnek nem kell semmit tenniük.
+• Kulcskönyv törlése (Kulcskönyv fül → Törlés…): a program előtte megnézi az ezen a gépen ismert
+  ládákat, és figyelmeztet, ha valamelyik még ezt a kulcskönyvet használja.
+• „Kinél van meg?…”: partner nélkül is használható – így a törölt partnerek („ismeretlen”)
+  bejegyzései is eltávolíthatók.

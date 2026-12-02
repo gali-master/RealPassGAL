@@ -45,6 +45,11 @@ kulcscsere közben becsempészné a saját kulcsát, az ujjlenyomat nem egyezne.
  A program megjegyzi, kinek adtad át a könyvet (és kitől kaptad); ezt a
  Kulcskönyv fül listája mutatja. Ha a feljegyzés téves (pl. rossz partnert
  választottál), a „Kinél van meg?…” gombbal javíthatod.
+ Kulcskönyv törlése: „Törlés…”. Ha valamelyik ládád még ezt a könyvet
+ használja, a program figyelmeztet – törlés után azt a ládát nem tudod
+ megnyitni (előbb: Láda beállításai → másik kulcskönyv).
+ Jelszó módosítása: Kulcsok fül → „Jelszó módosítása…”. Csak a kulcsfájlod
+ jelszava változik, minden más marad.
  A kulcskönyvet SOHA ne küldjétek hálózaton: az ér valamit, hogy csak
  személyesen cseréltétek.
 

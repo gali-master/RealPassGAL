@@ -125,6 +125,41 @@ func (m KeybookInfos) Holds(k *Keybook, p *PublicKey) bool {
 	return false
 }
 
+// Delete – a kulcskönyv címkéjének törlése.
+func (m KeybookInfos) Delete(k *Keybook) { delete(m, hex.EncodeToString(k.ID[:])) }
+
+// DeleteKeybook – a kulcskönyv-fájl törlése az adatmappából (visszavonhatatlan).
+func DeleteKeybook(dir string, k *Keybook) error {
+	return os.Remove(KeybookPath(dir, k))
+}
+
+// PeekKeybookID – egy .gal fájl kulcskönyv-azonosítója a fejlécből, kulcs nélkül
+// (csak figyelmeztetéshez; az aláírást nem ellenőrzi).
+func PeekKeybookID(path string) ([16]byte, bool) {
+	var id [16]byte
+	f, err := os.Open(path)
+	if err != nil {
+		return id, false
+	}
+	defer f.Close()
+	var best uint64
+	found := false
+	for i := int64(0); i < 2; i++ {
+		b := make([]byte, hdrLen)
+		if _, err := f.ReadAt(b, i*HeaderSlot); err != nil {
+			continue
+		}
+		h, err := parseHeader2(b)
+		if err != nil || h.Generation%2 != uint64(i) {
+			continue
+		}
+		if !found || h.Generation > best {
+			best, id, found = h.Generation, h.KeybookID, true
+		}
+	}
+	return id, found
+}
+
 // ---- Látott mentések: visszagörgetés (régi példány visszacsempészése) jelzése ----
 
 const (

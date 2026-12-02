@@ -383,16 +383,15 @@ func (u *mainUI) editHolders() {
 		infoBox(u.mw, "Előbb jelöld ki a kulcskönyvet a listában.")
 		return
 	}
-	if len(u.partners) == 0 {
-		infoBox(u.mw, "Még nincs partnered.")
-		return
-	}
 	var (
 		dlg      *walk.Dialog
 		okPB, cb *walk.PushButton
 	)
 	checks := make([]*walk.CheckBox, len(u.partners))
 	pw := []Widget{}
+	if len(u.partners) == 0 {
+		pw = append(pw, Label{Text: "(nincs partnered – a Mentés törli a régi, ismeretlen bejegyzéseket)"})
+	}
 	for i, p := range u.partners {
 		pw = append(pw, CheckBox{AssignTo: &checks[i], Text: p.Name + "   " + p.Fingerprint(), Checked: u.kbInfo.Holds(k, p)})
 	}
@@ -423,4 +422,162 @@ func (u *mainUI) editHolders() {
 	u.kbInfo.SetHolders(k, holders)
 	u.saveKbInfo()
 	u.refreshKeybooks()
+}
+
+// ---- Kulcskönyv törlése ----
+
+// knownContainers – a ládák, amelyekről a program tud ezen a gépen (felcsatolt, elvitt,
+// legutóbb használt), és a programmappában lévő .gal fájlok.
+func (u *mainUI) knownContainers() []string {
+	st := u.loadSettings()
+	seen := map[string]bool{}
+	var out []string
+	add := func(p string) {
+		if p == "" {
+			return
+		}
+		k := strings.ToLower(filepath.Clean(p))
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, p)
+		}
+	}
+	add(st.LastPath)
+	for p := range st.Letters {
+		add(p)
+	}
+	for p, c := range st.Carried {
+		add(p)
+		add(c.Source)
+	}
+	if appDir, err := core.AppDir(); err == nil {
+		if m, _ := filepath.Glob(filepath.Join(appDir, "*.gal")); m != nil {
+			for _, p := range m {
+				add(p)
+			}
+		}
+	}
+	return out
+}
+
+func (u *mainUI) deleteKeybook() {
+	k := u.selectedKeybook()
+	if k == nil {
+		infoBox(u.mw, "Előbb jelöld ki a kulcskönyvet a listában.")
+		return
+	}
+	// mely ismert ládák használják?
+	var users []string
+	for _, p := range u.knownContainers() {
+		if id, ok := core.PeekKeybookID(p); ok && id == k.ID {
+			users = append(users, p)
+		}
+	}
+	msg := "Törlöd ezt a kulcskönyvet?\n\n" + u.kbLabel(k) + "\n" + u.kbHolders(k) + "\n\n"
+	if len(users) > 0 {
+		msg += "FIGYELEM! Ezek a ládák EZT a kulcskönyvet használják – törlés után NEM tudod megnyitni őket:\n"
+		for _, p := range users {
+			msg += "  • " + p + "\n"
+		}
+		msg += "\nHa kellenek, előbb állítsd át őket másik kulcskönyvre (Konténer fül → Láda beállításai…).\n\n"
+	} else {
+		msg += "Az ezen a gépen ismert ládák közül egyik sem használja.\n" +
+			"(Ha van olyan ládád, amit itt még nem nyitottál meg, azt nem látom.)\n\n"
+	}
+	msg += "A törlés végleges: csak attól kaphatod vissza, akinek átadtad (ha nála megvan)."
+	icon := walk.MsgBoxIconQuestion
+	if len(users) > 0 {
+		icon = walk.MsgBoxIconWarning
+	}
+	if walk.MsgBox(u.mw, appTitle+" – kulcskönyv törlése", msg, walk.MsgBoxYesNo|icon|walk.MsgBoxDefButton2) != walk.DlgCmdYes {
+		return
+	}
+	if len(users) > 0 && walk.MsgBox(u.mw, appTitle, "Biztos? A felsorolt ládák használhatatlanná válnak.",
+		walk.MsgBoxYesNo|walk.MsgBoxIconWarning|walk.MsgBoxDefButton2) != walk.DlgCmdYes {
+		return
+	}
+	if err := core.DeleteKeybook(u.dir, k); err != nil {
+		errBox(u.mw, "A kulcskönyv törlése nem sikerült.", err)
+		return
+	}
+	u.kbInfo.Delete(k)
+	u.saveKbInfo()
+	u.loadKeybooks()
+	u.refreshKeybooks()
+	infoBox(u.mw, "A kulcskönyv törölve.")
+}
+
+// ---- Jelszó módosítása ----
+
+func (u *mainUI) changePassword() {
+	var (
+		dlg               *walk.Dialog
+		oldLE, n1LE, n2LE *walk.LineEdit
+		strengthLbl       *walk.Label
+		okPB, cancelPB    *walk.PushButton
+	)
+	updateStrength := func() {
+		bits, label, ok := core.PasswordStrength(n1LE.Text())
+		s := fmt.Sprintf("Jelszó erőssége: %s (~%.0f bit)", label, bits)
+		if !ok {
+			s += " – legalább 12 karakter és „közepes” erősség kell"
+		}
+		strengthLbl.SetText(s)
+	}
+	onOK := func() {
+		if oldLE.Text() != u.password {
+			errBox(dlg, "A jelenlegi jelszó nem helyes.", nil)
+			return
+		}
+		if _, _, ok := core.PasswordStrength(n1LE.Text()); !ok {
+			errBox(dlg, "Az új jelszó túl gyenge. Tipp: 5–6 véletlen szóból álló mondat.", nil)
+			return
+		}
+		if n1LE.Text() != n2LE.Text() {
+			errBox(dlg, "A két új jelszó nem egyezik.", nil)
+			return
+		}
+		if n1LE.Text() == u.password {
+			errBox(dlg, "Az új jelszó ugyanaz, mint a régi.", nil)
+			return
+		}
+		rng, err := core.NewRNG(u.me.Reserve)
+		if err != nil {
+			errBox(dlg, "Véletlengenerátor hiba.", err)
+			return
+		}
+		dlg.SetCursor(walk.CursorWait())
+		err = u.me.Save(u.idPath(), n1LE.Text(), rng)
+		dlg.SetCursor(walk.CursorArrow())
+		if err != nil {
+			errBox(dlg, "A mentés nem sikerült – a RÉGI jelszó maradt érvényben.", err)
+			return
+		}
+		u.password = n1LE.Text()
+		dlg.Accept()
+	}
+	res, err := Dialog{
+		AssignTo: &dlg, Title: "Jelszó módosítása", DefaultButton: &okPB, CancelButton: &cancelPB,
+		MinSize: Size{Width: 500, Height: 260}, Layout: Grid{Columns: 2},
+		Children: []Widget{
+			Label{ColumnSpan: 2, Text: "A jelszó csak a kulcsfájlodat (adatok\\identitas.galid) védi.\n" +
+				"A ládáid, kulcskönyveid és partnereid változatlanok maradnak, a partnereidnek nem kell semmit tenniük."},
+			Label{Text: "Jelenlegi jelszó:"},
+			LineEdit{AssignTo: &oldLE, PasswordMode: true},
+			Label{Text: "Új jelszó:"},
+			LineEdit{AssignTo: &n1LE, PasswordMode: true, OnTextChanged: updateStrength},
+			Label{Text: "Új jelszó újra:"},
+			LineEdit{AssignTo: &n2LE, PasswordMode: true},
+			Label{ColumnSpan: 2, AssignTo: &strengthLbl, Text: "Jelszó erőssége: –"},
+			Label{ColumnSpan: 2, Text: "Az új jelszót senki nem tudja visszaállítani – jegyezd meg jól!"},
+			Composite{ColumnSpan: 2, Layout: HBox{MarginsZero: true}, Children: []Widget{
+				HSpacer{},
+				PushButton{AssignTo: &okPB, Text: "Módosítás", OnClicked: onOK},
+				PushButton{AssignTo: &cancelPB, Text: "Mégse", OnClicked: func() { dlg.Cancel() }},
+			}},
+		},
+	}.Run(u.mw)
+	if err == nil && res == walk.DlgCmdOK {
+		infoBox(u.mw, "A jelszó módosult. Következő belépéskor már az újat kell megadnod.")
+	}
 }

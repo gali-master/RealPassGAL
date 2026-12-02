@@ -78,6 +78,7 @@ func (a *app) mainWindow() {
 								Layout: HBox{MarginsZero: true},
 								Children: []Widget{
 									PushButton{Text: "Nyilvános kulcsom exportálása…", OnClicked: u.exportPub},
+									PushButton{Text: "Jelszó módosítása…", OnClicked: u.changePassword},
 									HSpacer{},
 								},
 							},
@@ -112,6 +113,7 @@ func (a *app) mainWindow() {
 									PushButton{Text: "Átvétel (importálás)…", OnClicked: u.importKeybook},
 									PushButton{Text: "Átnevezés…", OnClicked: u.renameKeybook},
 									PushButton{Text: "Kinél van meg?…", OnClicked: u.editHolders},
+									PushButton{Text: "Törlés…", OnClicked: u.deleteKeybook},
 									HSpacer{},
 								},
 							},
