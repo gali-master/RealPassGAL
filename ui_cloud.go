@@ -61,14 +61,28 @@ func (cm *cloudMount) heartbeat(path string) error {
 	return nil
 }
 
-// dropLock – a saját foglalás törlése a felhőből (csak ha még a miénk).
-func (cm *cloudMount) dropLock() {
+// dropLock – a saját foglalás törlése a felhőből (csak ha még a miénk). Hibát ad vissza,
+// ha nem sikerült – ezt a felhasználónak látnia kell.
+func (cm *cloudMount) dropLock() error {
 	remote, err := cm.cl.GetSmall(cm.lockName())
+	if err != nil {
+		return err
+	}
 	cm.mu.Lock()
 	last := cm.lastLock
 	cm.mu.Unlock()
-	if err == nil && remote != nil && bytes.Equal(remote, last) {
-		cm.cl.Delete(cm.lockName())
+	if remote == nil || !bytes.Equal(remote, last) {
+		return nil // nincs, vagy már nem a miénk: nem nyúlunk hozzá
+	}
+	return cm.cl.Delete(cm.lockName())
+}
+
+// releaseCloudLock – foglalás feloldása; ha a felhőben nem sikerült, szól.
+func (u *mainUI) releaseCloudLock(cm *cloudMount, path string) {
+	core.ReleaseLock(path)
+	if err := cm.dropLock(); err != nil {
+		errBox(u.mw, "A láda rendben elmentve, de a foglalást („"+cm.lockName()+"”) nem tudtam törölni a felhőből.\n"+
+			"30 perc múlva magától elavul; vagy töröld kézzel a felhős mappából.", err)
 	}
 }
 
@@ -253,8 +267,7 @@ func (u *mainUI) cloudFinish(cm *cloudMount, path string, ro bool) {
 	}
 	changed := cm.meta.Pending || core.PeekGeneration(path) != cm.meta.Gen
 	if !changed {
-		cm.dropLock()
-		core.ReleaseLock(path)
+		u.releaseCloudLock(cm, path)
 		return
 	}
 	u.cloudUpload(cm, path)
@@ -287,13 +300,11 @@ func (u *mainUI) cloudUpload(cm *cloudMount, path string) bool {
 	case err == nil:
 		cm.meta.ETag, cm.meta.Gen, cm.meta.Pending = nit.ETag, core.PeekGeneration(path), false
 		core.SaveCacheMeta(path, cm.meta)
-		cm.dropLock()
-		core.ReleaseLock(path)
+		u.releaseCloudLock(cm, path)
 		return true
 	case errors.Is(err, core.ErrCloudConflict):
 		if u.uploadConflictCopy(cm.cl, cm.a, path) {
-			cm.dropLock()
-			core.ReleaseLock(path)
+			u.releaseCloudLock(cm, path)
 			core.DropCache(path)
 		}
 		return false
@@ -383,7 +394,9 @@ func (u *mainUI) cloudSetup() {
 	}
 	msg := "A felhős kapcsolat elmentve, titkosítva az adatok mappádba."
 	if walk.MsgBox(u.mw, appTitle, msg+"\n\nA beolvasott JSON-fájlban a titkos kulcs OLVASHATÓAN van benne.\n"+
-		"Töröljem most?\n"+fd.FilePath, walk.MsgBoxYesNo|walk.MsgBoxIconQuestion) == walk.DlgCmdYes {
+		"Töröljem VÉGLEGESEN (nem a Lomtárba, hogy a kulcs ott se maradjon)?\n"+fd.FilePath+
+		"\n\nIgen = végleges törlés\nNem = megtartom (később töröld kézzel)",
+		walk.MsgBoxYesNo|walk.MsgBoxIconQuestion|walk.MsgBoxDefButton2) == walk.DlgCmdYes {
 		if err := os.Remove(fd.FilePath); err != nil {
 			errBox(u.mw, "A törlés nem sikerült – töröld kézzel.", err)
 		}

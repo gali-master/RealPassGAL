@@ -158,6 +158,10 @@ kulcscsere közben becsempészné a saját kulcsát, az ujjlenyomat nem egyezne.
  felül, hanem a te változatodat külön („… ütközés …”) fájlba menti.
  Nincs internet lecsatoláskor: a változás megmarad a gépen, a foglalás a
  felhőben marad; „Függő feltöltés küldése” vagy a következő indítás pótolja.
+ FONTOS: egy felhős ládát MINDENKI a „Felcsatolás a felhőből” gombbal
+ használjon – a tulajdonos is. Az AirLiveDrive és hasonló meghajtó-programok
+ a mappalistát percekig gyorsítótárban tartják, ezért náluk a másik fél
+ foglalása (.lock) késve látszik, és kettőtök mentése felülírhatná egymást.
  Visszavonás: a tulajdonos az Entra admin felületén törli az alkalmazás
  titkos kulcsát vagy a mappára adott jogot.
 

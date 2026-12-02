@@ -316,13 +316,17 @@ func (u *mainUI) mountPath(path, letter string, ro bool, cl *cloudMount) {
 	fs.OnError = func(e error) {
 		u.mw.Synchronize(func() { errBox(u.mw, "Az automatikus mentés nem sikerült!", e) })
 	}
-	m, err := startMount(fs, path, letter)
+	vol := ""
+	if cl != nil {
+		vol = strings.TrimSuffix(cl.a.GalName, filepath.Ext(cl.a.GalName))
+	}
+	m, err := startMount(fs, path, letter, vol)
 	if err != nil {
 		fs.Close()
 		if !ro {
 			core.ReleaseLock(path)
 			if cl != nil {
-				cl.dropLock()
+				u.releaseCloudLock(cl, path)
 			}
 		}
 		errBox(u.mw, "A felcsatolás nem sikerült.", err)

@@ -1,8 +1,10 @@
-RealPassGAL 1.3.0
+RealPassGAL 1.3.1
 
 • Felhős láda (Microsoft 365 üzleti OneDrive / SharePoint): a partner a programból, Microsoft-fiók
   és nyilvános link nélkül csatolhatja fel a ládát. A program egy csak a láda mappáját nyitó
-  alkalmazás-kulccsal dolgozik; a kulcsot a tulajdonos titkosítva adja át (.galfelho).
+  alkalmazás-kulccsal dolgozik; a kulcsot a tulajdonos titkosítva adja át (.galfelho, e-mailben is).
 • Lecsatoláskor visszatöltés a felhőbe; ütközéskor a felhőben lévőt nem írja felül, hanem külön
   fájlba ment. Megszakadt letöltés/feltöltés folytatódik; net nélküli lecsatolás után pótolja.
+• A felhős láda meghajtója a láda nevét kapja; ha a felhős foglalást nem sikerül törölni, a program szól.
+• A beállító JSON törlésénél a „Nem” az alapértelmezett, és a program megmondja, hogy véglegesen töröl.
 • Beállító szkriptek a felho mappában (alkalmazás regisztrálása, mappa-jog, próba).

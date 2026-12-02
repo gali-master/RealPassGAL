@@ -217,13 +217,16 @@ func freeLetters() []string {
 	return out
 }
 
-func startMount(fs *core.FS, path, letter string) (*mount, error) {
+func startMount(fs *core.FS, path, letter, volName string) (*mount, error) {
 	g := &galFuse{fs: fs, inited: make(chan struct{})}
 	host := fuse.NewFileSystemHost(g)
 	host.SetCapCaseInsensitive(true)
 	host.SetCapReaddirPlus(true)
 	m := &mount{fs: fs, host: host, letter: letter, path: path, done: make(chan bool, 1)}
-	vol := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	vol := volName
+	if vol == "" {
+		vol = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	}
 	if len([]rune(vol)) > 30 {
 		vol = string([]rune(vol)[:30])
 	}
