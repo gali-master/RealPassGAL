@@ -5,6 +5,11 @@ name: Kiadás
 # Az aláírás NEM itt készül: a kiadó a saját gépén, a programból írja alá (alairas.yml teszi a kiadás mellé).
 on:
   workflow_dispatch:
+    inputs:
+      elozetes:
+        description: "Előzetes (próba) kiadás – a frissítő és a telepítő nem látja"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -51,5 +56,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VER=$(cat dist/VERZIO.txt)
+          PRE=""
+          if [ "${{ inputs.elozetes }}" = "true" ]; then PRE="--prerelease"; fi
           gh release create "v$VER" dist/RealPassGAL.zip dist/RealPassGAL.zip.sha256 dist/telepito.bat \
-            --target "$GITHUB_SHA" --title "RealPassGAL $VER" --notes-file KIADAS.md
+            --target "$GITHUB_SHA" --title "RealPassGAL $VER" --notes-file KIADAS.md $PRE

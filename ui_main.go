@@ -141,6 +141,18 @@ func (a *app) mainWindow() {
 									PushButton{Text: "Láda beállításai…", OnClicked: u.ladaSettings},
 								},
 							},
+							Composite{
+								Layout: HBox{MarginsZero: true},
+								Children: []Widget{
+									Label{Text: "Felhő:"},
+									PushButton{Text: "Felcsatolás a felhőből…", OnClicked: u.cloudMountDialog},
+									PushButton{Text: "Függő feltöltés küldése", OnClicked: func() { u.cloudPending(false) }},
+									HSpacer{},
+									PushButton{Text: "Felhős kapcsolat beállítása…", OnClicked: u.cloudSetup},
+									PushButton{Text: "Felhős hozzáférés átadása…", OnClicked: u.cloudExport},
+									PushButton{Text: "Felhős hozzáférés átvétele…", OnClicked: u.cloudImport},
+								},
+							},
 							Label{AssignTo: &u.mountLbl, Text: "Nincs felcsatolt konténer.", Font: Font{PointSize: 10, Bold: true}},
 							TextEdit{
 								AssignTo: &u.infoTE,
@@ -180,7 +192,10 @@ func (a *app) mainWindow() {
 		u.mw.Starting().Attach(func() { go u.photoScript() })
 	}
 	if demo == nil && bemutato == nil {
-		u.mw.Starting().Attach(func() { go u.checkUpdates(false) })
+		u.mw.Starting().Attach(func() {
+			go u.checkUpdates(false)
+			u.mw.Synchronize(func() { u.cloudPending(true) }) // net nélküli lecsatolás után
+		})
 	}
 	if bemutato != nil {
 		u.mw.Starting().Attach(func() { bemutato.start(u) })

@@ -134,6 +134,10 @@ func updateAllowed(name string) bool {
 	case "RealPassGAL.exe", "RealPassGAL_utmutato.html", "LICENSE", "HARMADIK_FELEK.md", "VERZIO.txt", "VALTOZASOK.txt":
 		return true
 	}
+	if strings.HasPrefix(name, "felho/") {
+		base := name[len("felho/"):]
+		return base != "" && !strings.ContainsAny(base, `/\:`) && strings.HasSuffix(base, ".ps1")
+	}
 	if strings.HasPrefix(name, "hang/") {
 		base := name[len("hang/"):]
 		return base != "" && !strings.ContainsAny(base, `/\:`) && base != "." && base != ".." &&

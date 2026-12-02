@@ -10,6 +10,7 @@ cp hang/*.mp3 hang/felolvasando_szovegek.txt dist/pkg/hang/
 cp docs/utmutato.html dist/pkg/RealPassGAL_utmutato.html
 cp winfsp/*.msi dist/pkg/winfsp/
 cp LICENSE HARMADIK_FELEK.md VALTOZASOK.txt dist/pkg/
+mkdir -p dist/pkg/felho && cp felho/*.ps1 dist/pkg/felho/
 printf '%s\n' "$VER" > dist/pkg/VERZIO.txt
 (cd dist/pkg && zip -qrX ../RealPassGAL.zip .)
 (cd dist && sha256sum RealPassGAL.zip > RealPassGAL.zip.sha256)

@@ -1,8 +1,8 @@
-RealPassGAL 1.2.2
+RealPassGAL 1.3.0
 
-• Jelszó módosítása (Kulcsok fül): csak a kulcsfájlod jelszava változik; a ládák, kulcskönyvek
-  és partnerek változatlanok, a partnereidnek nem kell semmit tenniük.
-• Kulcskönyv törlése (Kulcskönyv fül → Törlés…): a program előtte megnézi az ezen a gépen ismert
-  ládákat, és figyelmeztet, ha valamelyik még ezt a kulcskönyvet használja.
-• „Kinél van meg?…”: partner nélkül is használható – így a törölt partnerek („ismeretlen”)
-  bejegyzései is eltávolíthatók.
+• Felhős láda (Microsoft 365 üzleti OneDrive / SharePoint): a partner a programból, Microsoft-fiók
+  és nyilvános link nélkül csatolhatja fel a ládát. A program egy csak a láda mappáját nyitó
+  alkalmazás-kulccsal dolgozik; a kulcsot a tulajdonos titkosítva adja át (.galfelho).
+• Lecsatoláskor visszatöltés a felhőbe; ütközéskor a felhőben lévőt nem írja felül, hanem külön
+  fájlba ment. Megszakadt letöltés/feltöltés folytatódik; net nélküli lecsatolás után pótolja.
+• Beállító szkriptek a felho mappában (alkalmazás regisztrálása, mappa-jog, próba).

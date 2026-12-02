@@ -59,7 +59,11 @@ func (u *mainUI) refreshMountState() {
 	if u.mnt.fs.ReadOnly() {
 		mode = "csak olvasható"
 	}
-	u.mountLbl.SetText("Felcsatolva: " + u.mnt.letter + ":  ←  " + u.mnt.path + "  (" + mode + ")")
+	src := u.mnt.path
+	if u.mnt.cloud != nil {
+		src = "felhő: " + u.mnt.cloud.a.Label
+	}
+	u.mountLbl.SetText("Felcsatolva: " + u.mnt.letter + ":  ←  " + src + "  (" + mode + ")")
 }
 
 // okOrQuit – OK: tovább (csak olvasható), Mégse: kilépés a felcsatolásból.
@@ -168,6 +172,12 @@ func (u *mainUI) mountDialog() {
 	if dlg.Run() != walk.DlgCmdOK {
 		return
 	}
+	u.mountPath(path, letter, ro, nil)
+}
+
+// mountPath – a láda felcsatolása (helyi fájl, vagy a felhős láda helyi gyorsítótára: cl != nil).
+func (u *mainUI) mountPath(path, letter string, ro bool, cl *cloudMount) {
+	st := u.loadSettings()
 
 	// 1) foglalás ellenőrzése
 	takeOver := false
@@ -239,8 +249,8 @@ func (u *mainUI) mountDialog() {
 	}
 	u.noteSeen(c)
 
-	// 2) szinkronvédelem
-	if !ro {
+	// 2) szinkronvédelem (felhőnél ezt az eTag-ellenőrzés végzi)
+	if !ro && cl == nil {
 		if msg := core.SyncBehind(path, c, u.me, u.partners); msg != "" {
 			if !u.okOrQuit(msg) {
 				c.Close()
@@ -260,7 +270,13 @@ func (u *mainUI) mountDialog() {
 		if takeOver {
 			core.ReleaseLock(path)
 		}
-		if err := core.AcquireLock(path, u.me, c.H.Generation, false, ""); err != nil {
+		err := core.AcquireLock(path, u.me, c.H.Generation, false, "")
+		if err == nil && cl != nil {
+			if err = cl.pushLock(path); err != nil {
+				core.ReleaseLock(path)
+			}
+		}
+		if err != nil {
 			if !u.okOrQuit("A foglalás nem sikerült: " + err.Error()) {
 				c.Close()
 				return
@@ -281,7 +297,14 @@ func (u *mainUI) mountDialog() {
 		return
 	}
 	if !ro {
-		c.AfterCommit = func() { core.WriteState(path, u.me, c); u.noteSeen(c) }
+		c.AfterCommit = func() {
+			if cl == nil {
+				core.WriteState(path, u.me, c)
+			} else {
+				cl.markPending(path)
+			}
+			u.noteSeen(c)
+		}
 		// 4) 30 naponta lapozás a kulcskönyvben
 		if c.NeedsRekey() {
 			infoBox(u.mw, "A kulcs betöltötte a 30 napot, ezért most lapozunk egyet a kulcskönyvben:\n"+
@@ -298,6 +321,9 @@ func (u *mainUI) mountDialog() {
 		fs.Close()
 		if !ro {
 			core.ReleaseLock(path)
+			if cl != nil {
+				cl.dropLock()
+			}
 		}
 		errBox(u.mw, "A felcsatolás nem sikerült.", err)
 		return
@@ -306,9 +332,14 @@ func (u *mainUI) mountDialog() {
 		m.hbStop = make(chan struct{})
 		go u.heartbeat(m, c)
 	}
+	m.cloud = cl
 	u.mnt = m
-	st.LastPath = path
-	st.Letters[strings.ToLower(path)] = letter
+	if cl == nil {
+		st.LastPath = path
+		st.Letters[strings.ToLower(path)] = letter
+	} else {
+		st.Letters["felho:"+cl.a.Key()] = letter
+	}
 	u.saveSettings(st)
 	u.refreshMountState()
 	u.showInfo(c, 0, nil)
@@ -324,7 +355,11 @@ func (u *mainUI) heartbeat(m *mount, c *core.Container) {
 		case <-m.hbStop:
 			return
 		case <-t.C:
-			if err := core.Heartbeat(m.path, u.me, u.partners, c.H.Generation); err != nil && !warned {
+			err := core.Heartbeat(m.path, u.me, u.partners, c.H.Generation)
+			if err == nil && m.cloud != nil {
+				err = m.cloud.heartbeat(m.path) // hálózati hiba esetén csendben újrapróbálja
+			}
+			if err != nil && !warned {
 				warned = true
 				u.mw.Synchronize(func() {
 					errBox(u.mw, "FIGYELEM: "+err.Error()+".\nCsatold le a konténert, és egyeztess a partnereddel!", nil)
@@ -344,7 +379,7 @@ func (u *mainUI) unmount() bool {
 		close(m.hbStop)
 	}
 	err := m.stop()
-	if err == nil && !m.fs.ReadOnly() {
+	if err == nil && !m.fs.ReadOnly() && m.cloud == nil {
 		if l, _ := core.ReadLock(m.path, u.me, u.partners); l != nil && l.Mine(u.me) {
 			core.ReleaseLock(m.path)
 		}
@@ -355,6 +390,9 @@ func (u *mainUI) unmount() bool {
 	if err != nil {
 		errBox(u.mw, "Lecsatolás közben hiba történt a mentésnél! A foglalás megmaradt.", err)
 		return false
+	}
+	if m.cloud != nil {
+		u.cloudFinish(m.cloud, m.path, m.fs.ReadOnly())
 	}
 	return true
 }

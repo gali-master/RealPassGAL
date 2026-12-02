@@ -140,7 +140,28 @@ kulcscsere közben becsempészné a saját kulcsát, az ujjlenyomat nem egyezne.
  csomagot, megmutatja a verziót, és aláírás után az „alairasok” mappába
  menti; onnan a GitHub-tároló „alairasok” mappájába kell feltenni.
 
-9. HIBAÜZENETEK
+9. FELHŐS LÁDA (Microsoft 365 üzleti OneDrive / SharePoint)
+ A partnernek nem kell Microsoft-fiók, és nincs nyilvános link: a program
+ „alkalmazásként” éri el a felhőt, egy titkos kulccsal, amely CSAK a láda
+ mappáját nyitja. A kulcs nincs a programban és nincs a GitHubon.
+ Tulajdonos, egyszer (admin): a program mappájában lévő felho\ mappa
+ szkriptjei: 1_alkalmazas_regisztralasa.ps1, 2_mappa_jog.ps1, 3_proba.ps1.
+ Utána: Konténer fül → „Felhős kapcsolat beállítása…” (a JSON-t a program
+ titkosítva elteszi, és felajánlja a törlését).
+ Átadás: „Felhős hozzáférés átadása…” → .galfelho fájl. A partner kulcsára
+ van lezárva és aláírva, ezért e-mailben is küldhető. A ládához nem ad
+ kulcsot – a kulcskönyv továbbra is személyesen megy.
+ Partner: „Felhős hozzáférés átvétele…”, majd „Felcsatolás a felhőből…”.
+ Működés: a láda a gépen titkosított gyorsítótárba kerül (első alkalommal
+ letöltődik, utána csak ha a felhőben változott). Lecsatoláskor a program
+ visszatölti; ha közben más is módosította, a felhőben lévőt NEM írja
+ felül, hanem a te változatodat külön („… ütközés …”) fájlba menti.
+ Nincs internet lecsatoláskor: a változás megmarad a gépen, a foglalás a
+ felhőben marad; „Függő feltöltés küldése” vagy a következő indítás pótolja.
+ Visszavonás: a tulajdonos az Entra admin felületén törli az alkalmazás
+ titkos kulcsát vagy a mappára adott jogot.
+
+10. HIBAÜZENETEK
  „hibás jelszó (vagy sérült kulcsfájl)” – rossz jelszó, vagy a fájl sérült.
  „a nyilvános kulcs aláírása érvénytelen” – a .galpub fájlt módosították.
  „ez a kulcskönyv nem neked szól” – más partnernek készült a .galkbx.

@@ -150,11 +150,11 @@ func (g *galFuse) Write(path string, buf []byte, ofst int64, fh uint64) int {
 	return n
 }
 
-func (g *galFuse) Flush(path string, fh uint64) int                  { return 0 }
-func (g *galFuse) Fsync(path string, datasync bool, fh uint64) int   { return 0 }
-func (g *galFuse) Release(path string, fh uint64) int                { g.fs.Release(fh); return 0 }
-func (g *galFuse) Opendir(path string) (int, uint64)                 { return 0, 0 }
-func (g *galFuse) Releasedir(path string, fh uint64) int             { return 0 }
+func (g *galFuse) Flush(path string, fh uint64) int                   { return 0 }
+func (g *galFuse) Fsync(path string, datasync bool, fh uint64) int    { return 0 }
+func (g *galFuse) Release(path string, fh uint64) int                 { g.fs.Release(fh); return 0 }
+func (g *galFuse) Opendir(path string) (int, uint64)                  { return 0, 0 }
+func (g *galFuse) Releasedir(path string, fh uint64) int              { return 0 }
 func (g *galFuse) Fsyncdir(path string, datasync bool, fh uint64) int { return 0 }
 
 func (g *galFuse) Readdir(path string, fill func(name string, stat *fuse.Stat_t, ofst int64) bool, ofst int64, fh uint64) int {
@@ -187,6 +187,7 @@ type mount struct {
 	path   string
 	done   chan bool
 	hbStop chan struct{}
+	cloud  *cloudMount // nem nil: a felhős láda helyi gyorsítótára
 }
 
 // winfspInstalled – a WinFsp telepítve van-e (a cgofuse is innen tölti be).
