@@ -18,19 +18,25 @@ import (
 
 type mainUI struct {
 	*app
-	mw         *walk.MainWindow
-	partnerLB  *walk.ListBox
-	kbLB       *walk.ListBox
-	infoTE     *walk.TextEdit
-	mountLbl   *walk.Label
-	tw         *walk.TabWidget
-	mnt        *mount
-	keybooks   []*core.Keybook
-	kbInfo     core.KeybookInfos
-	seen       core.Seen
-	seenMu     sync.Mutex
-	bg         *bgUpload // háttérben futó felhős visszatöltés
-	closeAfter bool      // a feltöltés végén zárjon be
+	mw             *walk.MainWindow
+	partnerLB      *walk.ListBox
+	kbLB           *walk.ListBox
+	infoTE         *walk.TextEdit
+	mountLbl       *walk.Label
+	tw             *walk.TabWidget
+	mnt            *mount
+	keybooks       []*core.Keybook
+	kbInfo         core.KeybookInfos
+	seen           core.Seen
+	seenMu         sync.Mutex
+	homeView       *walk.Composite
+	homeStatus     *walk.Composite
+	homeList       *walk.ScrollView
+	advView        *walk.Composite
+	homeSig        string
+	homeStatusCard *homeCard
+	bg             *bgUpload // háttérben futó felhős visszatöltés
+	closeAfter     bool      // a feltöltés végén zárjon be
 }
 
 func (a *app) mainWindow() {
@@ -42,10 +48,17 @@ func (a *app) mainWindow() {
 	err := MainWindow{
 		AssignTo: &u.mw,
 		Title:    appTitle + " – " + a.me.Name,
-		MinSize:  Size{Width: 640, Height: 480},
-		Size:     Size{Width: 720, Height: 540},
+		MinSize:  Size{Width: 680, Height: 520},
+		Size:     Size{Width: 780, Height: 600},
 		Layout:   VBox{},
 		MenuItems: []MenuItem{
+			Menu{
+				Text: "&Nézet",
+				Items: []MenuItem{
+					Action{Text: "Kezdőlap", OnTriggered: func() { u.setView(true) }},
+					Action{Text: "Haladó nézet (kulcsok, kulcskönyvek, beállítások)", OnTriggered: func() { u.setView(false) }},
+				},
+			},
 			Menu{
 				Text: "&Súgó",
 				Items: []MenuItem{
@@ -62,120 +75,124 @@ func (a *app) mainWindow() {
 			},
 		},
 		Children: []Widget{
-			Label{Text: "Üdvözlöm, " + a.me.Name + "!", Font: Font{PointSize: 16, Bold: true}},
-			Composite{
-				Layout: HBox{MarginsZero: true},
-				Children: []Widget{
-					Label{Text: "Ujjlenyomatod:"},
-					LineEdit{Text: fp, ReadOnly: true, Font: Font{Family: "Consolas", PointSize: 11}},
+			Label{Text: "Szia, " + a.me.Name + "!", Font: Font{Family: "Segoe UI", PointSize: 16, Bold: true}},
+			u.homeWidgets(),
+			Composite{AssignTo: &u.advView, Visible: false, Layout: VBox{MarginsZero: true}, Children: []Widget{
+				Composite{
+					Layout: HBox{MarginsZero: true},
+					Children: []Widget{
+						PushButton{Text: "‹  Kezdőlap", OnClicked: func() { u.setView(true) }},
+						Label{Text: "Ujjlenyomatod:"},
+						LineEdit{Text: fp, ReadOnly: true, Font: Font{Family: "Consolas", PointSize: 11}},
+					},
 				},
-			},
-			TabWidget{
-				AssignTo: &u.tw,
-				Pages: []TabPage{
-					{
-						Title:  "Kulcsok",
-						Layout: VBox{},
-						Children: []Widget{
-							Composite{
-								Layout: HBox{MarginsZero: true},
-								Children: []Widget{
-									PushButton{Text: "Nyilvános kulcsom exportálása…", OnClicked: u.exportPub},
-									PushButton{Text: "Jelszó módosítása…", OnClicked: u.changePassword},
-									HSpacer{},
+				TabWidget{
+					AssignTo: &u.tw,
+					Pages: []TabPage{
+						{
+							Title:  "Kulcsok",
+							Layout: VBox{},
+							Children: []Widget{
+								Composite{
+									Layout: HBox{MarginsZero: true},
+									Children: []Widget{
+										PushButton{Text: "Nyilvános kulcsom exportálása…", OnClicked: u.exportPub},
+										PushButton{Text: "Jelszó módosítása…", OnClicked: u.changePassword},
+										HSpacer{},
+									},
 								},
-							},
-							GroupBox{
-								Title:  "Partnerek",
-								Layout: VBox{},
-								Children: []Widget{
-									ListBox{AssignTo: &u.partnerLB, Font: Font{Family: "Consolas", PointSize: 10}},
-									Composite{
-										Layout: HBox{MarginsZero: true},
-										Children: []Widget{
-											PushButton{Text: "Partner importálása…", OnClicked: u.importPartner},
-											PushButton{Text: "Partner törlése", OnClicked: u.removePartner},
-											HSpacer{},
+								GroupBox{
+									Title:  "Partnerek",
+									Layout: VBox{},
+									Children: []Widget{
+										ListBox{AssignTo: &u.partnerLB, Font: Font{Family: "Consolas", PointSize: 10}},
+										Composite{
+											Layout: HBox{MarginsZero: true},
+											Children: []Widget{
+												PushButton{Text: "Partner importálása…", OnClicked: u.importPartner},
+												PushButton{Text: "Partner törlése", OnClicked: u.removePartner},
+												HSpacer{},
+											},
 										},
 									},
 								},
 							},
 						},
-					},
-					{
-						Title:  "Kulcskönyv",
-						Layout: VBox{},
-						Children: []Widget{
-							Label{Text: "A kulcskönyv 1 048 576 darab 32 bájtos kulcs (32 MB). Személyesen, pendrive-on adjátok át.\nÁtadás után hasonlítsátok össze az ellenőrzőkódot (KK-…): ha egyezik, a két könyv azonos.\nTipp: projektenként, partnerenként külön kulcskönyvet érdemes használni – adj neki nevet."},
-							ListBox{AssignTo: &u.kbLB, Font: Font{Family: "Consolas", PointSize: 10}},
-							Composite{
-								Layout: HBox{MarginsZero: true},
-								Children: []Widget{
-									PushButton{Text: "Új kulcskönyv generálása…", OnClicked: u.newKeybook},
-									PushButton{Text: "Átadás partnernek (pendrive)…", OnClicked: u.exportKeybook},
-									PushButton{Text: "Átvétel (importálás)…", OnClicked: u.importKeybook},
-									PushButton{Text: "Átnevezés…", OnClicked: u.renameKeybook},
-									PushButton{Text: "Kinél van meg?…", OnClicked: u.editHolders},
-									PushButton{Text: "Törlés…", OnClicked: u.deleteKeybook},
-									HSpacer{},
+						{
+							Title:  "Kulcskönyv",
+							Layout: VBox{},
+							Children: []Widget{
+								Label{Text: "A kulcskönyv 1 048 576 darab 32 bájtos kulcs (32 MB). Személyesen, pendrive-on adjátok át.\nÁtadás után hasonlítsátok össze az ellenőrzőkódot (KK-…): ha egyezik, a két könyv azonos.\nTipp: projektenként, partnerenként külön kulcskönyvet érdemes használni – adj neki nevet."},
+								ListBox{AssignTo: &u.kbLB, Font: Font{Family: "Consolas", PointSize: 10}},
+								Composite{
+									Layout: HBox{MarginsZero: true},
+									Children: []Widget{
+										PushButton{Text: "Új kulcskönyv generálása…", OnClicked: u.newKeybook},
+										PushButton{Text: "Átadás partnernek (pendrive)…", OnClicked: u.exportKeybook},
+										PushButton{Text: "Átvétel (importálás)…", OnClicked: u.importKeybook},
+										PushButton{Text: "Átnevezés…", OnClicked: u.renameKeybook},
+										PushButton{Text: "Kinél van meg?…", OnClicked: u.editHolders},
+										PushButton{Text: "Törlés…", OnClicked: u.deleteKeybook},
+										HSpacer{},
+									},
+								},
+							},
+						},
+						{
+							Title:  "Konténer",
+							Layout: VBox{},
+							Children: []Widget{
+								Composite{
+									Layout: HBox{MarginsZero: true},
+									Children: []Widget{
+										PushButton{Text: "Felcsatolás…", OnClicked: u.mountDialog},
+										PushButton{Text: "Lecsatolás", OnClicked: func() {
+											if u.unmount() {
+												infoBox(u.mw, "Lecsatolva és mentve.")
+											}
+										}},
+										PushButton{Text: "Elvitel…", OnClicked: u.carryOut},
+										PushButton{Text: "Visszahozás…", OnClicked: u.carryBack},
+										HSpacer{},
+										PushButton{Text: "Új konténer…", OnClicked: u.newContainer},
+										PushButton{Text: "Megnyitás és ellenőrzés…", OnClicked: u.openContainer},
+										PushButton{Text: "Újrakulcsolás most…", OnClicked: u.rekeyNow},
+										PushButton{Text: "Láda beállításai…", OnClicked: u.ladaSettings},
+									},
+								},
+								Composite{
+									Layout: HBox{MarginsZero: true},
+									Children: []Widget{
+										Label{Text: "Felhő:"},
+										PushButton{Text: "Felcsatolás a felhőből…", OnClicked: u.cloudMountDialog},
+										PushButton{Text: "Függő feltöltés küldése", OnClicked: func() { u.cloudPending(false) }},
+										HSpacer{},
+										PushButton{Text: "Felhős kapcsolat beállítása…", OnClicked: u.cloudSetup},
+										PushButton{Text: "Felhős hozzáférés megosztása…", OnClicked: u.cloudExport},
+										PushButton{Text: "Felhős hozzáférés átvétele…", OnClicked: u.cloudImport},
+									},
+								},
+								Label{AssignTo: &u.mountLbl, Text: "Nincs felcsatolt konténer.", Font: Font{PointSize: 10, Bold: true}},
+								TextEdit{
+									AssignTo: &u.infoTE,
+									ReadOnly: true,
+									VScroll:  true,
+									Font:     Font{Family: "Consolas", PointSize: 10},
+									Text:     "Itt jelennek meg a konténer adatai.",
 								},
 							},
 						},
 					},
-					{
-						Title:  "Konténer",
-						Layout: VBox{},
-						Children: []Widget{
-							Composite{
-								Layout: HBox{MarginsZero: true},
-								Children: []Widget{
-									PushButton{Text: "Felcsatolás…", OnClicked: u.mountDialog},
-									PushButton{Text: "Lecsatolás", OnClicked: func() {
-										if u.unmount() {
-											infoBox(u.mw, "Lecsatolva és mentve.")
-										}
-									}},
-									PushButton{Text: "Elvitel…", OnClicked: u.carryOut},
-									PushButton{Text: "Visszahozás…", OnClicked: u.carryBack},
-									HSpacer{},
-									PushButton{Text: "Új konténer…", OnClicked: u.newContainer},
-									PushButton{Text: "Megnyitás és ellenőrzés…", OnClicked: u.openContainer},
-									PushButton{Text: "Újrakulcsolás most…", OnClicked: u.rekeyNow},
-									PushButton{Text: "Láda beállításai…", OnClicked: u.ladaSettings},
-								},
-							},
-							Composite{
-								Layout: HBox{MarginsZero: true},
-								Children: []Widget{
-									Label{Text: "Felhő:"},
-									PushButton{Text: "Felcsatolás a felhőből…", OnClicked: u.cloudMountDialog},
-									PushButton{Text: "Függő feltöltés küldése", OnClicked: func() { u.cloudPending(false) }},
-									HSpacer{},
-									PushButton{Text: "Felhős kapcsolat beállítása…", OnClicked: u.cloudSetup},
-									PushButton{Text: "Felhős hozzáférés megosztása…", OnClicked: u.cloudExport},
-									PushButton{Text: "Felhős hozzáférés átvétele…", OnClicked: u.cloudImport},
-								},
-							},
-							Label{AssignTo: &u.mountLbl, Text: "Nincs felcsatolt konténer.", Font: Font{PointSize: 10, Bold: true}},
-							TextEdit{
-								AssignTo: &u.infoTE,
-								ReadOnly: true,
-								VScroll:  true,
-								Font:     Font{Family: "Consolas", PointSize: 10},
-								Text:     "Itt jelennek meg a konténer adatai.",
-							},
-						},
+				},
+				Composite{
+					Layout: HBox{MarginsZero: true},
+					Children: []Widget{
+						Label{Text: "Adatmappa: " + a.shownDir()},
+						HSpacer{},
+						PushButton{Text: "Súgó (F1)", OnClicked: func() { showHelp(u.mw) }},
 					},
 				},
-			},
-			Composite{
-				Layout: HBox{MarginsZero: true},
-				Children: []Widget{
-					Label{Text: "Adatmappa: " + a.shownDir()},
-					HSpacer{},
-					PushButton{Text: "Súgó (F1)", OnClicked: func() { showHelp(u.mw) }},
-				},
-			},
+			}},
 		},
 	}.Create()
 	if err != nil {
@@ -184,6 +201,7 @@ func (a *app) mainWindow() {
 	}
 	u.refreshPartners()
 	u.refreshKeybooks()
+	u.setView(!u.loadSettings().Advanced && demo == nil && bemutato == nil)
 	u.mw.Closing().Attach(func(canceled *bool, _ walk.CloseReason) {
 		if u.mnt != nil && !u.unmount() {
 			if walk.MsgBox(u.mw, appTitle, "A mentés nem sikerült. Mégis kilépsz?", walk.MsgBoxYesNo|walk.MsgBoxIconWarning) != walk.DlgCmdYes {

@@ -11,6 +11,15 @@ import (
 
 const helpHU = `REALPASSGAL – SÚGÓ
 
+NAPI HASZNÁLAT – A KEZDŐLAP
+A program a kezdőlappal indul. Fent az állapot (minden zárva / nyitva / feltöltés
+a felhőbe), alatta a ládáid. A láda melletti zöld „Kinyitás” gomb kinyitja, és
+megnyitja a Fájlkezelőben. Ha végeztél: „Lezárás”. Ennyi.
+Felhős ládánál ugyanez a két gomb: kinyitáskor a program letölti, lezáráskor a
+háttérben visszatölti, és utána a gépen nem marad nyoma (a százalék fent látszik).
+Kulcsok, kulcskönyvek, beállítások: Nézet menü → Haladó nézet (vagy a kezdőlap
+alján a „Haladó nézet” gomb). Vissza: „‹ Kezdőlap”.
+
 BEMUTATÓ: Súgó menü → „Bemutató indítása” – mintaadatokkal végigvezet a
 használaton, a valódi kulcsaidhoz nem nyúl.
 

@@ -209,6 +209,11 @@ func (u *mainUI) cloudMountDialog() {
 	if a == nil {
 		return
 	}
+	u.cloudOpen(a, letter, ro)
+}
+
+// cloudOpen – a felhős láda letöltése és felcsatolása (kezdőlapról és a Haladó nézetből is).
+func (u *mainUI) cloudOpen(a *core.CloudAccess, letter string, ro bool) {
 	cl := core.NewCloud(a)
 	path := core.CachePath(u.dir, a)
 	os.MkdirAll(filepath.Dir(path), 0700)

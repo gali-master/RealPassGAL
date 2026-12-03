@@ -1,3 +1,15 @@
+RealPassGAL 1.4.0
+
+• Új kezdőlap a napi használathoz: a ládáid listája egy-egy nagy zöld „Kinyitás” gombbal,
+  nyitott ládánál „Megnyitás” és „Lezárás”. Fent mindig látszik, mi történik (minden zárva,
+  nyitva, feltöltés a felhőbe – százalékkal).
+• Kinyitáskor a program magától választ meghajtóbetűt, és megnyitja a Fájlkezelőben.
+• A felhős láda ugyanúgy néz ki és ugyanúgy működik, mint a helyi – a felhős gombok a kezdőlapon
+  nem kellenek. A tulajdonosnál, akinél a láda a OneDrive-mappában is megvan, csak az a példány
+  látszik.
+• Modern, színes ikonok.
+• A mostani fülek és gombok a „Haladó nézet”-ben vannak (Nézet menü, vagy a kezdőlap alján).
+
 RealPassGAL 1.3.3
 
 • Felhős láda: internet nélkül vagy megszakadt kapcsolatnál a program nem fagy ki. A kapcsolódás

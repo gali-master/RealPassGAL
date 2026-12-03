@@ -20,8 +20,9 @@ import (
 // settings – nem titkos beállítások (adatok\beallitasok.json).
 type settings struct {
 	LastPath string             `json:"last_path"`
-	Letters  map[string]string  `json:"letters"` // konténer útvonala (kisbetűs) → meghajtóbetű
-	Carried  map[string]carried `json:"carried"` // elvitt másolat útvonala (kisbetűs) → eredeti
+	Letters  map[string]string  `json:"letters"`          // konténer útvonala (kisbetűs) → meghajtóbetű
+	Carried  map[string]carried `json:"carried"`          // elvitt másolat útvonala (kisbetűs) → eredeti
+	Advanced bool               `json:"halado,omitempty"` // a Haladó nézettel induljon
 }
 
 type carried struct {
@@ -52,6 +53,7 @@ func (a *app) saveSettings(s settings) {
 }
 
 func (u *mainUI) refreshMountState() {
+	defer u.refreshHome()
 	if u.mnt == nil {
 		if u.bg != nil {
 			u.mountLbl.SetText(fmt.Sprintf("Feltöltés a felhőbe a háttérben: %s – %d%%  (közben dolgozhatsz, csak ezt a ládát ne nyisd meg)", u.bg.label, u.bg.pct))
