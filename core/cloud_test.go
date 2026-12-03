@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // fakeGraph – egyszerű Microsoft Graph utánzat egyetlen mappával.
@@ -271,5 +272,27 @@ func TestCloudAtadasEsTarolas(t *testing.T) {
 	}
 	if _, err := ParseCloudJSON([]byte(`{"tenant":"t"}`)); err == nil {
 		t.Fatal("hiányos JSON-t elfogadott")
+	}
+}
+
+// Nem válaszoló felhő (pl. megszakadt internet): a kérés nem akadhat el, hibát kell adnia.
+func TestCloudNemValaszol(t *testing.T) {
+	stop := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-stop
+	}))
+	defer srv.Close()
+	defer close(stop)
+	ob, ol, oi := graphBase, loginBase, CloudIdleTimeout
+	graphBase, loginBase, CloudIdleTimeout = srv.URL+"/v1.0", srv.URL+"/login", 300*time.Millisecond
+	defer func() { graphBase, loginBase, CloudIdleTimeout = ob, ol, oi }()
+
+	start := time.Now()
+	_, err := NewCloud(testAccess()).Item("x.gal")
+	if err == nil {
+		t.Fatal("hibát vártam")
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Fatalf("túl sokáig várt: %v", d)
 	}
 }

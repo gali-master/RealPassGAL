@@ -2,6 +2,7 @@ package core
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdh"
 	"crypto/ed25519"
 	"crypto/sha256"
@@ -10,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -205,9 +207,67 @@ type RemoteItem struct {
 func NewCloud(a *CloudAccess) *Cloud {
 	return &Cloud{A: a, hc: &http.Client{Transport: &http.Transport{
 		Proxy:                 http.ProxyFromEnvironment,
-		TLSHandshakeTimeout:   30 * time.Second,
+		DialContext:           (&net.Dialer{Timeout: 15 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		TLSHandshakeTimeout:   20 * time.Second,
 		ResponseHeaderTimeout: 60 * time.Second,
+		IdleConnTimeout:       90 * time.Second,
 	}}}
+}
+
+// CloudIdleTimeout – ha ennyi ideig egyetlen bájt sem megy át (se fel, se le), a kérés
+// megszakad hibával. Így megszakadt vagy hiányzó internetnél a program nem akad el.
+var CloudIdleTimeout = 45 * time.Second
+
+// do – minden felhős kérés ezen megy át: tétlenségi őrrel (CloudIdleTimeout).
+func (c *Cloud) do(req *http.Request) (*http.Response, error) {
+	ctx, cancel := context.WithCancel(req.Context())
+	t := time.AfterFunc(CloudIdleTimeout, cancel)
+	if req.Body != nil {
+		req.Body = &idleBody{r: req.Body, t: t}
+	}
+	resp, err := c.hc.Do(req.WithContext(ctx))
+	if err != nil {
+		t.Stop()
+		cancel()
+		if ctx.Err() != nil {
+			return nil, errors.New("a felhő nem válaszol (lassú vagy megszakadt az internet)")
+		}
+		return nil, err
+	}
+	t.Reset(CloudIdleTimeout)
+	resp.Body = &idleBody{r: resp.Body, t: t, cancel: cancel}
+	return resp, nil
+}
+
+type idleBody struct {
+	r      io.ReadCloser
+	t      *time.Timer
+	cancel context.CancelFunc
+}
+
+func (b *idleBody) Read(p []byte) (int, error) {
+	n, err := b.r.Read(p)
+	if n > 0 {
+		b.t.Reset(CloudIdleTimeout)
+	}
+	return n, err
+}
+
+func (b *idleBody) Close() error {
+	err := b.r.Close()
+	if b.cancel != nil {
+		b.t.Stop()
+		b.cancel()
+	}
+	return err
+}
+
+func (c *Cloud) get(u string) (*http.Response, error) {
+	req, err := http.NewRequest("GET", u, nil)
+	if err != nil {
+		return nil, err
+	}
+	return c.do(req)
 }
 
 func (c *Cloud) token() (string, error) {
@@ -220,7 +280,12 @@ func (c *Cloud) token() (string, error) {
 		"scope":         {"https://graph.microsoft.com/.default"},
 		"grant_type":    {"client_credentials"},
 	}
-	resp, err := c.hc.PostForm(loginBase+"/"+url.PathEscape(c.A.Tenant)+"/oauth2/v2.0/token", form)
+	req, err := http.NewRequest("POST", loginBase+"/"+url.PathEscape(c.A.Tenant)+"/oauth2/v2.0/token", strings.NewReader(form.Encode()))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := c.do(req)
 	if err != nil {
 		return "", netErr(err)
 	}
@@ -263,7 +328,7 @@ func (c *Cloud) call(method, path string, body io.Reader, hdr map[string]string)
 	for k, v := range hdr {
 		req.Header.Set(k, v)
 	}
-	resp, err := c.hc.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, netErr(err)
 	}
@@ -326,7 +391,7 @@ func (c *Cloud) GetSmall(name string) ([]byte, error) {
 	if err != nil || it == nil {
 		return nil, err
 	}
-	resp, err := c.hc.Get(it.DownloadURL)
+	resp, err := c.get(it.DownloadURL)
 	if err != nil {
 		return nil, netErr(err)
 	}
@@ -395,7 +460,7 @@ func (c *Cloud) Download(it *RemoteItem, dst string, p ProgressFunc) error {
 		}
 		req, _ := http.NewRequest("GET", url, nil)
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", have))
-		resp, err := c.hc.Do(req)
+		resp, err := c.do(req)
 		if err == nil && resp.StatusCode != 206 && !(resp.StatusCode == 200 && have == 0) {
 			if resp.StatusCode == 401 || resp.StatusCode == 403 || resp.StatusCode == 404 {
 				url = ""
@@ -499,7 +564,7 @@ func (c *Cloud) Upload(src, name, ifMatch string, p ProgressFunc) (*RemoteItem, 
 		req, _ := http.NewRequest("PUT", sess.UploadURL, bytes.NewReader(buf[:n]))
 		req.ContentLength = int64(n)
 		req.Header.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", off, off+int64(n)-1, total))
-		resp, err := c.hc.Do(req)
+		resp, err := c.do(req)
 		if err != nil || (resp.StatusCode >= 500 && resp.StatusCode != 501) {
 			if resp != nil {
 				resp.Body.Close()
@@ -512,7 +577,7 @@ func (c *Cloud) Upload(src, name, ifMatch string, p ProgressFunc) (*RemoteItem, 
 			}
 			time.Sleep(time.Duration(tries) * 2 * time.Second)
 			// hol tart a szerver? onnan folytatjuk
-			if st, e2 := c.hc.Get(sess.UploadURL); e2 == nil {
+			if st, e2 := c.get(sess.UploadURL); e2 == nil {
 				var s struct {
 					Next []string `json:"nextExpectedRanges"`
 				}
@@ -534,7 +599,7 @@ func (c *Cloud) Upload(src, name, ifMatch string, p ProgressFunc) (*RemoteItem, 
 			tries = 0
 			if p != nil && !p(off, total) {
 				req, _ := http.NewRequest("DELETE", sess.UploadURL, nil)
-				if r, e := c.hc.Do(req); e == nil {
+				if r, e := c.do(req); e == nil {
 					r.Body.Close()
 				}
 				return nil, errors.New("megszakítva")

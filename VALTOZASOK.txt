@@ -1,3 +1,13 @@
+RealPassGAL 1.3.3
+
+• Felhős láda: internet nélkül vagy megszakadt kapcsolatnál a program nem fagy ki. A kapcsolódás
+  egy ablakban fut, és legfeljebb 45 másodperc várakozás után hibaüzenettel áll le
+  („a felhő nem válaszol”). Ugyanez érvényes a letöltésre és a feltöltésre is.
+• A „Felhős hozzáférés átadása…” gomb új neve „Felhős hozzáférés megosztása…”: a tulajdonosnál
+  minden megmarad, a partner ugyanahhoz a mappához kap belépést.
+• Friss telepítésnél, amíg a kiadó nyilvános kulcsa még nincs a partnerek között, a program nem ír
+  riasztó „Gyanús frissítés” üzenetet induláskor.
+
 RealPassGAL 1.3.2
 
 • Felhős láda: lecsatoláskor a meghajtó azonnal eltűnik, a visszatöltés a háttérben fut

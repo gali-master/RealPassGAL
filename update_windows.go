@@ -103,6 +103,16 @@ func (u *mainUI) checkUpdates(manual bool) {
 	}
 	trusted := append([]*core.PublicKey{u.me.Public()}, u.partners...)
 	info, signer, err := core.VerifyRelease(raw, trusted)
+	if errors.Is(err, core.ErrUnknownSigner) {
+		// friss telepítés: a kiadó kulcsa még nincs a partnerek között – ez nem riasztás
+		if manual {
+			u.mw.Synchronize(func() {
+				infoBox(u.mw, "A frissítéseket csak akkor tudom ellenőrizni, ha a kiadó (a program készítője) "+
+					"a partnereid között van. Importáld a nyilvános kulcsát (Kulcsok fül), és próbáld újra.")
+			})
+		}
+		return
+	}
 	if err != nil {
 		u.mw.Synchronize(func() { errBox(u.mw, "Gyanús frissítés – nem telepítem.", err) })
 		return

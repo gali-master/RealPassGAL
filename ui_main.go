@@ -152,7 +152,7 @@ func (a *app) mainWindow() {
 									PushButton{Text: "Függő feltöltés küldése", OnClicked: func() { u.cloudPending(false) }},
 									HSpacer{},
 									PushButton{Text: "Felhős kapcsolat beállítása…", OnClicked: u.cloudSetup},
-									PushButton{Text: "Felhős hozzáférés átadása…", OnClicked: u.cloudExport},
+									PushButton{Text: "Felhős hozzáférés megosztása…", OnClicked: u.cloudExport},
 									PushButton{Text: "Felhős hozzáférés átvétele…", OnClicked: u.cloudImport},
 								},
 							},

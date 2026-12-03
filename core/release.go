@@ -51,6 +51,10 @@ func SignRelease(me *Identity, info ReleaseInfo) ([]byte, error) {
 }
 
 // VerifyRelease – az aláírt kísérőfájl ellenőrzése a megbízható kulcsokkal (előbb aláírás, csak utána értelmezés).
+// ErrUnknownSigner – a kiadást olyan kulcs írta alá, aki nincs a partnereid között (pl. friss
+// telepítésnél, amíg a kiadó nyilvános kulcsát még nem importáltad).
+var ErrUnknownSigner = errors.New("a frissítést nem te és nem is a partnereid egyike írta alá – nem telepíthető")
+
 func VerifyRelease(raw []byte, trusted []*PublicKey) (*ReleaseInfo, *PublicKey, error) {
 	var s signedJSON
 	if json.Unmarshal(raw, &s) != nil || s.Format != releaseFormat {
@@ -65,7 +69,7 @@ func VerifyRelease(raw []byte, trusted []*PublicKey) (*ReleaseInfo, *PublicKey, 
 		}
 	}
 	if signer == nil {
-		return nil, nil, errors.New("a frissítést nem te és nem is a partnereid egyike írta alá – nem telepíthető")
+		return nil, nil, ErrUnknownSigner
 	}
 	var info ReleaseInfo
 	if err := json.Unmarshal(s.Body, &info); err != nil {

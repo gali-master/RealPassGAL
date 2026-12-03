@@ -148,7 +148,7 @@ kulcscsere közben becsempészné a saját kulcsát, az ujjlenyomat nem egyezne.
  szkriptjei: 1_alkalmazas_regisztralasa.ps1, 2_mappa_jog.ps1, 3_proba.ps1.
  Utána: Konténer fül → „Felhős kapcsolat beállítása…” (a JSON-t a program
  titkosítva elteszi, és felajánlja a törlését).
- Átadás: „Felhős hozzáférés átadása…” → .galfelho fájl. A partner kulcsára
+ Megosztás: „Felhős hozzáférés megosztása…” → .galfelho fájl. A partner kulcsára
  van lezárva és aláírva, ezért e-mailben is küldhető. A ládához nem ad
  kulcsot – a kulcskönyv továbbra is személyesen megy.
  Partner: „Felhős hozzáférés átvétele…”, majd „Felcsatolás a felhőből…”.

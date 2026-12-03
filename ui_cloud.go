@@ -80,7 +80,8 @@ func (cm *cloudMount) dropLock() error {
 // releaseCloudLock – foglalás feloldása; ha a felhőben nem sikerült, szól.
 func (u *mainUI) releaseCloudLock(cm *cloudMount, path string) {
 	core.ReleaseLock(path)
-	if err := cm.dropLock(); err != nil {
+	err := runWithProgress(u.mw, "A foglalás feloldása a felhőben…", func(core.ProgressFunc) error { return cm.dropLock() })
+	if err != nil {
 		errBox(u.mw, "A láda rendben elmentve, de a foglalást („"+cm.lockName()+"”) nem tudtam törölni a felhőből.\n"+
 			"30 perc múlva magától elavul; vagy töröld kézzel a felhős mappából.", err)
 	}
@@ -212,9 +213,12 @@ func (u *mainUI) cloudMountDialog() {
 	path := core.CachePath(u.dir, a)
 	os.MkdirAll(filepath.Dir(path), 0700)
 
-	u.mw.SetCursor(walk.CursorWait())
-	it, err := cl.Item(a.GalName)
-	u.mw.SetCursor(walk.CursorArrow())
+	var it *core.RemoteItem
+	err := runWithProgress(u.mw, "Kapcsolódás a felhőhöz…", func(core.ProgressFunc) error {
+		var e error
+		it, e = cl.Item(a.GalName)
+		return e
+	})
 	if err == nil && it == nil {
 		err = errors.New("a láda (" + a.GalName + ") nincs a felhős mappában")
 	}
@@ -251,7 +255,12 @@ func (u *mainUI) cloudMountDialog() {
 
 	// a felhőben lévő foglalás tükrözése a helyi gyorsítótár mellé – így ugyanaz a
 	// foglalás-kezelés dönt, mint a helyi ládánál
-	remote, err := cl.GetSmall(a.GalName + ".lock")
+	var remote []byte
+	err = runWithProgress(u.mw, "A foglalás ellenőrzése a felhőben…", func(core.ProgressFunc) error {
+		var e error
+		remote, e = cl.GetSmall(a.GalName + ".lock")
+		return e
+	})
 	if err != nil {
 		errBox(u.mw, "A felhős foglalás nem olvasható.", err)
 		return
@@ -470,9 +479,9 @@ func (u *mainUI) cloudSetup() {
 	}
 }
 
-// cloudExport – a felhős hozzáférés átadása egy partnernek (lezárva a kulcsára, e-mailben is küldhető).
+// cloudExport – a felhős hozzáférés megosztása egy partnernek (lezárva a kulcsára, e-mailben is küldhető).
 func (u *mainUI) cloudExport() {
-	a := u.chooseCloud("Felhős hozzáférés átadása", nil, nil)
+	a := u.chooseCloud("Felhős hozzáférés megosztása", nil, nil)
 	if a == nil {
 		return
 	}
