@@ -681,3 +681,23 @@ func PeekGeneration(path string) uint64 {
 	}
 	return best
 }
+
+// PeekIdentity – a láda egyedi azonosítója és legnagyobb érvényes mentésszáma (kulcs nélkül,
+// csak tájékoztató célra: a kezdőlap ebből ismeri fel ugyanannak a ládának a régi másolatait).
+func PeekIdentity(path string) (uuid [16]byte, gen uint64, ok bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	for i := int64(0); i < 2; i++ {
+		b := make([]byte, hdrLen)
+		if _, err := f.ReadAt(b, i*HeaderSlot); err != nil {
+			continue
+		}
+		if h, err := parseHeader2(b); err == nil && h.Generation%2 == uint64(i) && (!ok || h.Generation > gen) {
+			uuid, gen, ok = h.UUID, h.Generation, true
+		}
+	}
+	return
+}

@@ -414,3 +414,23 @@ func TestJelszoCsere(t *testing.T) {
 		t.Fatal("az új jelszóval nem ugyanaz az identitás")
 	}
 }
+
+func TestPeekIdentityRegiMasolat(t *testing.T) {
+	a, _, _, _, c := jSetup(t, 2<<20)
+	c.Close()
+	dir := filepath.Dir(a)
+	u1, g1, ok := PeekIdentity(a)
+	if !ok || g1 == 0 {
+		t.Fatal("az azonosító nem olvasható")
+	}
+	b := filepath.Join(dir, "b.gal")
+	raw, _ := os.ReadFile(a)
+	os.WriteFile(b, raw, 0600)
+	u2, g2, _ := PeekIdentity(b)
+	if u1 != u2 || g1 != g2 {
+		t.Fatal("a másolatnak ugyanaz az azonosítója és mentésszáma")
+	}
+	if _, _, ok := PeekIdentity(filepath.Join(dir, "nincs.gal")); ok {
+		t.Fatal("nem létező fájlra ok")
+	}
+}

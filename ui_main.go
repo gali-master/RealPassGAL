@@ -31,7 +31,7 @@ type mainUI struct {
 	seenMu         sync.Mutex
 	homeView       *walk.Composite
 	homeStatus     *walk.Composite
-	homeList       *walk.ScrollView
+	homeList       *walk.Composite
 	advView        *walk.Composite
 	homeSig        string
 	homeStatusCard *homeCard
@@ -46,11 +46,12 @@ func (a *app) mainWindow() {
 	fp := a.me.Public().Fingerprint()
 
 	err := MainWindow{
-		AssignTo: &u.mw,
-		Title:    appTitle + " – " + a.me.Name,
-		MinSize:  Size{Width: 680, Height: 520},
-		Size:     Size{Width: 780, Height: 600},
-		Layout:   VBox{},
+		AssignTo:   &u.mw,
+		Title:      appTitle + " – " + a.me.Name,
+		Background: SolidColorBrush{Color: szinHatter},
+		MinSize:    Size{Width: 680, Height: 520},
+		Size:       Size{Width: 820, Height: 720},
+		Layout:     VBox{MarginsZero: true, SpacingZero: true},
 		MenuItems: []MenuItem{
 			Menu{
 				Text: "&Nézet",
@@ -75,9 +76,9 @@ func (a *app) mainWindow() {
 			},
 		},
 		Children: []Widget{
-			Label{Text: "Szia, " + a.me.Name + "!", Font: Font{Family: "Segoe UI", PointSize: 16, Bold: true}},
 			u.homeWidgets(),
-			Composite{AssignTo: &u.advView, Visible: false, Layout: VBox{MarginsZero: true}, Children: []Widget{
+			Composite{AssignTo: &u.advView, Visible: false, Layout: VBox{Margins: Margins{Left: 9, Top: 9, Right: 9, Bottom: 9}}, Children: []Widget{
+				Label{Text: "Szia, " + a.me.Name + "!", Font: Font{Family: "Segoe UI", PointSize: 16, Bold: true}},
 				Composite{
 					Layout: HBox{MarginsZero: true},
 					Children: []Widget{
