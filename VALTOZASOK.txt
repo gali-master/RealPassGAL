@@ -1,4 +1,4 @@
-RealPassGAL 1.4.0
+RealPassGAL 1.4.1
 
 • Új kezdőlap a napi használathoz: a ládáid listája egy-egy nagy zöld „Kinyitás” gombbal,
   nyitott ládánál „Megnyitás” és „Lezárás”. Fent mindig látszik, mi történik (minden zárva,
@@ -7,7 +7,12 @@ RealPassGAL 1.4.0
 • A felhős láda ugyanúgy néz ki és ugyanúgy működik, mint a helyi – a felhős gombok a kezdőlapon
   nem kellenek. A tulajdonosnál, akinél a láda a OneDrive-mappában is megvan, csak az a példány
   látszik.
-• Modern, színes ikonok.
+• A ládák csoportosítva: „Felhőben” (a közös példány – felhős láda, vagy a OneDrive program által
+  szinkronizált mappa), „Csak ezen a gépen”, és „Régi másolatok”. A program felismeri, ha ugyanannak
+  a ládának van egy régebbi példánya is (pl. egy elfelejtett másolat a Letöltésekben), és figyelmeztet,
+  hogy abba ne dolgozz.
+• Nyitott ládánál „Mappa megnyitása” gomb, és a kártyára kattintva is előjön a mappa.
+• Új megjelenés: fejléc, színes állapotkártya (feltöltésnél folyamatjelzővel), 3D láda- és felhőikonok.
 • A mostani fülek és gombok a „Haladó nézet”-ben vannak (Nézet menü, vagy a kezdőlap alján).
 
 RealPassGAL 1.3.3

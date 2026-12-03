@@ -151,6 +151,7 @@ type homeItem struct {
 // gomb – kép-gomb a kártyán
 type gomb struct {
 	kep  string
+	text string         // ha nem üres: a képre rajzolt felirat (a kép felirat nélküli alap)
 	rect walk.Rectangle // képpontban, a rajzoláskor számolva
 	do   func()
 }
@@ -180,10 +181,11 @@ type homeCard struct {
 	bg, brd  walk.Color
 	badges   []jelveny
 	gombok   []*gomb
-	progress int // 0..100, -1 = nincs
+	progress int    // 0..100, -1 = nincs
+	cardDo   func() // kattintás a kártyára (gombon kívül)
 }
 
-var fontCim, fontAl, fontJel, fontCsoport, fontAllapot *walk.Font
+var fontCim, fontAl, fontJel, fontCsoport, fontAllapot, fontGomb *walk.Font
 
 func homeFonts() {
 	if fontCim != nil {
@@ -194,6 +196,7 @@ func homeFonts() {
 	fontJel, _ = walk.NewFont("Segoe UI", 9, walk.FontBold)
 	fontCsoport, _ = walk.NewFont("Segoe UI", 13, walk.FontBold)
 	fontAllapot, _ = walk.NewFont("Segoe UI", 13, walk.FontBold)
+	fontGomb, _ = walk.NewFont("Segoe UI", 12, walk.FontBold)
 }
 
 var (
@@ -337,6 +340,11 @@ func (c *homeCard) paint(cv *walk.Canvas, _ walk.Rectangle) error {
 		gw := gh * src.Bounds().Dx() / src.Bounds().Dy()
 		g.rect = walk.Rectangle{X: right - gw, Y: in.Y + (in.Height-gh)/2, Width: gw, Height: gh}
 		kepIde(cv, g.kep, g.rect)
+		if g.text != "" {
+			// a felirat a mappa-ikon utáni részen, középre (az alapkép 22%-ától a 96%-áig)
+			tr := walk.Rectangle{X: g.rect.X + g.rect.Width*22/100, Y: g.rect.Y, Width: g.rect.Width * 74 / 100, Height: g.rect.Height}
+			cv.DrawTextPixels(g.text, fontGomb, walk.RGB(255, 255, 255), tr, walk.TextCenter|walk.TextVCenter|walk.TextSingleLine)
+		}
 		right -= gw + p(12)
 	}
 	textW := right - x - p(6)
@@ -404,14 +412,19 @@ func (c *homeCard) click(x, y int, btn walk.MouseButton) {
 	if btn != walk.LeftButton {
 		return
 	}
-	if g := c.hit(x, y); g != nil && g.do != nil {
+	g := c.hit(x, y)
+	if g == nil && c.cardDo != nil {
+		c.u.mw.Synchronize(c.cardDo)
+		return
+	}
+	if g != nil && g.do != nil {
 		// később, az egéresemény után: a művelet újraépítheti a kártyákat (ezt is)
 		c.u.mw.Synchronize(g.do)
 	}
 }
 
 func (c *homeCard) move(x, y int, _ walk.MouseButton) {
-	if g := c.hit(x, y); g != nil && g.do != nil {
+	if g := c.hit(x, y); (g != nil && g.do != nil) || (g == nil && c.cardDo != nil) {
 		c.w.SetCursor(walk.CursorHand())
 	} else {
 		c.w.SetCursor(walk.CursorArrow())
@@ -675,12 +688,14 @@ func (u *mainUI) refreshHome() {
 			c.icon, c.bg, c.brd = "lada_nyitott", szinNyitottH, szinNyitottK
 			c.badges = append([]jelveny{{"Nyitva", szinKek, white},
 				{u.mnt.letter + ": meghajtó", white, szinKek}}, c.badges...)
+			mappa := func() {
+				if u.mnt != nil {
+					openExplorer(u.mnt.letter)
+				}
+			}
+			c.cardDo = mappa // a nyitott láda kártyájára kattintva is előjön a mappa
 			c.gombok = []*gomb{
-				{kep: "g_megnyit", do: func() {
-					if u.mnt != nil {
-						openExplorer(u.mnt.letter)
-					}
-				}},
+				{kep: "g_mappa_alap", text: "Mappa megnyitása", do: mappa},
 				{kep: "g_lezar", do: u.homeClose},
 			}
 		} else if busy || it.kind == homeRegi || (it.cloud != nil && u.bg != nil) {
